@@ -30,7 +30,7 @@ const EASY_WORDS: Omit<WordPuzzle, "letters">[] = [
   { word: "СОК",   hint: "Вкусный напиток из фруктов",             emoji: "🧃" },
   { word: "ЛЕС",   hint: "Там растут деревья",                     emoji: "🌲" },
   { word: "СОН",   hint: "То, что бывает ночью",                   emoji: "😴" },
-  { word: "РЫБ",   hint: "Живёт в воде",                           emoji: "🐟" },
+  { word: "КИТ",   hint: "Самый большой житель океана",            emoji: "🐳" },
   { word: "ЖУК",   hint: "Маленькое насекомое",                    emoji: "🐞" },
   { word: "НОС",   hint: "Часть лица",                             emoji: "👃" },
 ];
@@ -117,7 +117,7 @@ export default function WordBuilderGame({ difficulty, onComplete, onExit }: Prop
     }, 1000);
     return () => clearInterval(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feedback, current, timePerWord]);
+  }, [feedback, current, timePerWord, puzzles]);
 
   const puzzle = puzzles[current];
   const currentWord = puzzle?.word ?? "";
@@ -161,7 +161,7 @@ export default function WordBuilderGame({ difficulty, onComplete, onExit }: Prop
         const duration = Math.floor((Date.now() - startTime) / 1000);
         onComplete({
           score: score + (isCorrect ? 10 + Math.floor(timeLeft * 0.7) : 0),
-          maxScore: totalQuestions * 30,
+          maxScore: totalQuestions * (10 + Math.floor(timePerWord * 0.7)),
           correctAnswers: correctCount + (isCorrect ? 1 : 0),
           totalQuestions,
           duration,

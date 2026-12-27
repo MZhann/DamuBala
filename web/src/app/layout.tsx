@@ -12,6 +12,7 @@ const nunito = Nunito({
 const fredoka = Fredoka({
   variable: "--font-fredoka",
   subsets: ["latin"],
+  adjustFontFallback: false, // no Cyrillic in Fredoka: let Nunito take over
   weight: ["400", "500", "600", "700"],
 });
 

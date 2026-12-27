@@ -47,6 +47,35 @@ async function getLinkedParent(chatId: number) {
   return parent ? { parent, link } : null;
 }
 
+/** Text after the command, also for the "/stats@BotName имя" form used in groups */
+function getCommandArgs(ctx: Context): string {
+  return (ctx.message?.text || "").replace(/^\/\w+(@\w+)?\s*/, "").trim();
+}
+
+/** Bold text. Telegram's Markdown has no escaping inside bold, only "*" can break it */
+function bold(text: string): string {
+  return `*${text.replace(/\*/g, "")}*`;
+}
+
+/** Escapes user data before putting it into a Markdown message */
+function escapeMarkdown(text: string): string {
+  return text.replace(/([_*`[])/g, "\\$1");
+}
+
+/**
+ * AI answers are free-form, and Telegram rejects the whole message when its
+ * Markdown is unbalanced. In that case the same text is sent without formatting.
+ */
+async function replyWithAIText(ctx: Context, text: string) {
+  const message = text.length > 4000 ? `${text.slice(0, 4000)}…` : text;
+  try {
+    await ctx.reply(message, { parse_mode: "Markdown" });
+  } catch (error) {
+    if (!(error instanceof GrammyError) || error.error_code !== 400) throw error;
+    await ctx.reply(message.replace(/[*_`]/g, ""));
+  }
+}
+
 async function getParentChildren(parentId: string) {
   return Child.find({ parentId }).select("-pin");
 }
@@ -199,7 +228,7 @@ async function handleLogin(ctx: Context) {
   }
 
   await ctx.reply(
-    `✅ Аккаунт успешно привязан!\n\n👤 *${user.name}* (${user.email})\n\n🔒 _Ваше сообщение с паролем было удалено для безопасности._\n\nТеперь вы можете использовать /children, /stats и /ask`,
+    `✅ Аккаунт успешно привязан!\n\n👤 ${bold(user.name)} (${escapeMarkdown(user.email)})\n\n🔒 _Ваше сообщение с паролем было удалено для безопасности._\n\nТеперь вы можете использовать /children, /stats и /ask`,
     { parse_mode: "Markdown" },
   );
 }
@@ -239,7 +268,7 @@ async function handleChildren(ctx: Context) {
 
   let msg = "👶 *Ваши дети:*\n\n";
   for (const child of children) {
-    msg += `*${child.name}* (${child.age} лет)\n`;
+    msg += `${bold(child.name)} (${child.age} лет)\n`;
     msg += `   🏆 Уровень: ${child.level} | Очки: ${child.totalPoints}\n`;
     msg += `   🔥 Серия: ${child.currentStreak} дней (лучшая: ${child.bestStreak})\n`;
     if (child.lastPlayedDate) {
@@ -271,14 +300,13 @@ async function handleStats(ctx: Context) {
     return;
   }
 
-  const text = ctx.message?.text || "";
-  const childName = text.replace(/^\/stats\s*/i, "").trim();
+  const childName = getCommandArgs(ctx);
 
   let child: IChild;
   if (children.length === 1) {
     child = children[0];
   } else if (!childName) {
-    const names = children.map((c) => c.name).join(", ");
+    const names = children.map((c) => escapeMarkdown(c.name)).join(", ");
     await ctx.reply(`У вас несколько детей. Укажите имя:\n\`/stats имя\`\n\nДоступные: ${names}`, { parse_mode: "Markdown" });
     return;
   } else {
@@ -295,7 +323,7 @@ async function handleStats(ctx: Context) {
 
   const summary = await buildChildSummary(child);
 
-  let msg = `📊 *Статистика: ${child.name}* (${child.age} лет)\n`;
+  let msg = `📊 ${bold(`Статистика: ${child.name}`)} (${child.age} лет)\n`;
   msg += `_Период: последние ${summary.days} дней_\n\n`;
 
   msg += `🏆 *Уровень:* ${child.level} | *Очки:* ${child.totalPoints}\n`;
@@ -355,14 +383,13 @@ async function handleReport(ctx: Context) {
     return;
   }
 
-  const text = ctx.message?.text || "";
-  const childName = text.replace(/^\/report\s*/i, "").trim();
+  const childName = getCommandArgs(ctx);
 
   let child: IChild;
   if (children.length === 1) {
     child = children[0];
   } else if (!childName) {
-    const names = children.map((c) => c.name).join(", ");
+    const names = children.map((c) => escapeMarkdown(c.name)).join(", ");
     await ctx.reply(`У вас несколько детей. Укажите имя:\n\`/report имя\`\n\nДоступные: ${names}`, { parse_mode: "Markdown" });
     return;
   } else {
@@ -430,7 +457,7 @@ ${emotionStr || "Нет данных"}
 
     const report = completion.choices[0]?.message?.content;
     if (report) {
-      await ctx.reply(`📋 *Недельный отчёт: ${child.name}*\n\n${report}`, { parse_mode: "Markdown" });
+      await replyWithAIText(ctx, `📋 ${bold(`Недельный отчёт: ${child.name}`)}\n\n${report}`);
     } else {
       await ctx.reply("⚠️ Не удалось сгенерировать отчёт. Попробуйте позже.");
     }
@@ -452,8 +479,7 @@ async function handleAsk(ctx: Context) {
     return;
   }
 
-  const text = ctx.message?.text || "";
-  const question = text.replace(/^\/ask\s*/i, "").trim();
+  const question = getCommandArgs(ctx);
 
   if (!question) {
     await ctx.reply(
@@ -517,7 +543,7 @@ ${allSummaries.join("\n\n")}`;
 
     const answer = completion.choices[0]?.message?.content;
     if (answer) {
-      await ctx.reply(answer, { parse_mode: "Markdown" });
+      await replyWithAIText(ctx, answer);
     } else {
       await ctx.reply("⚠️ Не удалось получить ответ. Попробуйте позже.");
     }
@@ -596,7 +622,7 @@ ${allSummaries.join("\n\n")}`,
 
     const answer = completion.choices[0]?.message?.content;
     if (answer) {
-      await ctx.reply(answer, { parse_mode: "Markdown" });
+      await replyWithAIText(ctx, answer);
     } else {
       await ctx.reply("⚠️ Не удалось получить ответ. Попробуйте /help для списка команд.");
     }
@@ -640,16 +666,40 @@ export async function startTelegramBot(): Promise<void> {
     }
   });
 
-  bot.start({
-    onStart: (info) => {
-      console.log(`🤖 Telegram bot @${info.username} started successfully`);
-    },
-  });
+  runBot(bot);
+}
+
+const CONFLICT_RETRY_MS = 10_000;
+
+/**
+ * Long polling runs in the background. A Telegram failure must never take the
+ * API down, so errors are handled here: 409 means the previous deployment is
+ * still polling, so we retry until it stops.
+ */
+function runBot(instance: Bot): void {
+  instance
+    .start({
+      onStart: (info) => {
+        console.log(`🤖 Telegram bot @${info.username} started successfully`);
+      },
+    })
+    .catch((error: unknown) => {
+      if (error instanceof GrammyError && error.error_code === 409 && bot === instance) {
+        console.warn("⚠️ Another Telegram bot instance is running, retrying...");
+        setTimeout(() => {
+          if (bot === instance) runBot(instance);
+        }, CONFLICT_RETRY_MS);
+        return;
+      }
+      console.error("❌ Telegram bot stopped:", error);
+    });
 }
 
 export async function stopTelegramBot(): Promise<void> {
   if (bot) {
-    bot.stop();
+    const current = bot;
+    bot = null; // cancels a pending retry
+    await current.stop();
     console.log("🤖 Telegram bot stopped");
   }
 }

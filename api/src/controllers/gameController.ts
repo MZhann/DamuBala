@@ -70,8 +70,8 @@ async function checkAllAchievements(
   scorePercentage: number,
   newLevel: number,
   previousLevel: number,
-): Promise<string[]> {
-  const awarded: string[] = [];
+): Promise<AchievementKey[]> {
+  const awarded: AchievementKey[] = [];
   const child = await Child.findById(childId);
   if (!child) return awarded;
 
@@ -185,7 +185,7 @@ export async function saveGameSession(req: Request, res: Response): Promise<void
     const streakResult = await updateStreak(data.childId);
 
     // Calculate points
-    const scorePercentage = data.maxScore > 0 ? data.score / data.maxScore : 0;
+    const scorePercentage = data.maxScore > 0 ? Math.min(1, data.score / data.maxScore) : 0;
     const multiplier = POINTS_MULTIPLIER[data.difficulty] || 1;
     const pointsEarned = Math.round(scorePercentage * 10 * multiplier);
 
@@ -209,8 +209,17 @@ export async function saveGameSession(req: Request, res: Response): Promise<void
 
     // Compute final totalPoints after achievement bonuses
     const updatedChild = await Child.findById(data.childId);
-    const finalTotalPoints = updatedChild?.totalPoints ?? newTotalPoints;
-    const finalLevel = calculateLevel(finalTotalPoints);
+    const pointsAfterAchievements = updatedChild?.totalPoints ?? newTotalPoints;
+    let finalTotalPoints = pointsAfterAchievements;
+    let finalLevel = calculateLevel(finalTotalPoints);
+
+    // Achievement bonuses can push the child over the threshold too
+    if (finalLevel > previousLevel && await awardAchievement(data.childId, "level-up")) {
+      newAchievements.push("level-up");
+      finalTotalPoints += ACHIEVEMENT_DEFINITIONS["level-up"].pointsAwarded;
+      finalLevel = calculateLevel(finalTotalPoints);
+    }
+
     if (updatedChild && finalLevel !== updatedChild.level) {
       await Child.findByIdAndUpdate(data.childId, { level: finalLevel });
     }

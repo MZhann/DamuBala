@@ -1,6 +1,6 @@
 // api/src/controllers/childController.ts
 import { Request, Response } from "express";
-import { Child } from "../models/index.js";
+import { Child, GameSession, EmotionRecord, Achievement, AIFriendSettings, AIFriendMessage } from "../models/index.js";
 import type { IChild } from "../models/Child.js";
 import { createChildSchema, updateChildSchema } from "../utils/validation.js";
 import { ZodError } from "zod";
@@ -192,6 +192,16 @@ export async function deleteChild(req: Request, res: Response): Promise<void> {
       res.status(404).json({ error: "Child not found" });
       return;
     }
+
+    // Remove everything that belonged to the child
+    const childId = child._id;
+    await Promise.all([
+      GameSession.deleteMany({ childId }),
+      EmotionRecord.deleteMany({ childId }),
+      Achievement.deleteMany({ childId }),
+      AIFriendSettings.deleteMany({ childId }),
+      AIFriendMessage.deleteMany({ childId }),
+    ]);
 
     res.json({ message: "Child profile deleted" });
   } catch (error) {

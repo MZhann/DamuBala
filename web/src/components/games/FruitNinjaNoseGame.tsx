@@ -113,7 +113,8 @@ export default function FruitNinjaNoseGame({ difficulty, onComplete, onExit }: P
         if (cancelled) return;
 
         const vision = await FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm",
+          // Keep in sync with the @mediapipe/tasks-vision version in package.json
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm",
         );
         if (cancelled) return;
 

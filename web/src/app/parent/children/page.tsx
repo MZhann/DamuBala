@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { getLevelProgress } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -77,7 +78,7 @@ export default function ChildrenPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {children.map((child) => {
             const emoji = avatarEmojis[Math.abs(child.name.charCodeAt(0)) % avatarEmojis.length];
-            const levelProgress = child.totalPoints % 100;
+            const levelProgress = getLevelProgress(child.totalPoints, child.level).percentage;
 
             return (
               <Card key={child.id} className="rounded-2xl">

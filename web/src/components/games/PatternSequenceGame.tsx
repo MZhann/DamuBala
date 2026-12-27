@@ -35,6 +35,13 @@ const EMOJI_SETS = [
   ["🎵", "🎶", "🎸", "🎹", "🎺"],
 ];
 
+/** Correct answer plus three different wrong ones, shuffled */
+function makeOptions(correct: PatternItem, distractors: PatternItem[]): PatternItem[] {
+  const extra = EMOJI_SETS.flat().sort(() => Math.random() - 0.5);
+  const wrong = [...new Set([...distractors, ...extra])].filter((item) => item !== correct);
+  return [correct, ...wrong.slice(0, 3)].sort(() => Math.random() - 0.5);
+}
+
 function makeSimplePattern(): Pattern {
   // AB repeating: A B A B A B ?  → answer is A
   const set = EMOJI_SETS[Math.floor(Math.random() * EMOJI_SETS.length)]!;
@@ -51,9 +58,8 @@ function makeABCPattern(): Pattern {
   const a = set[0]!, b = set[1]!, c = set[2]!;
   const sequence = [a, b, c, a, b, c, a, b];
   const correct = c;
-  const distractors = set.slice(3, 6).filter(Boolean);
-  while (distractors.length < 3) distractors.push(set[Math.floor(Math.random() * set.length)]!);
-  const options = [correct, ...distractors.slice(0, 3)].sort(() => Math.random() - 0.5);
+  // The set has only two unused items, so one more comes from the pattern itself
+  const options = makeOptions(correct, [...set.slice(3), a]);
   return { sequence, correct, options, rule: "ABC" };
 }
 
@@ -87,8 +93,7 @@ function makeHardPattern(): Pattern {
   // Pattern: a b c d a b c
   const sequence = [a, b, c, d, a, b, c];
   const correct = d;
-  const distractors = set.slice(4).concat(EMOJI_SETS[(Math.floor(Math.random() * EMOJI_SETS.length))]!.slice(0, 2));
-  const options = [correct, ...distractors.slice(0, 3)].sort(() => Math.random() - 0.5);
+  const options = makeOptions(correct, [...set.slice(4), a, b]);
   return { sequence, correct, options, rule: "ABCD" };
 }
 
@@ -141,7 +146,7 @@ export default function PatternSequenceGame({ difficulty, onComplete, onExit }: 
     }, 1000);
     return () => clearInterval(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feedback, current, timePerQ]);
+  }, [feedback, current, timePerQ, questions]);
 
   const handleAnswer = (answer: string | null) => {
     if (feedback) return;
@@ -160,7 +165,7 @@ export default function PatternSequenceGame({ difficulty, onComplete, onExit }: 
         const duration = Math.floor((Date.now() - startTime) / 1000);
         onComplete({
           score: score + (isCorrect ? 10 + timeLeft : 0),
-          maxScore: totalQuestions * 30,
+          maxScore: totalQuestions * (10 + timePerQ),
           correctAnswers: correctCount + (isCorrect ? 1 : 0),
           totalQuestions,
           duration,
@@ -236,7 +241,7 @@ export default function PatternSequenceGame({ difficulty, onComplete, onExit }: 
       <div className="grid grid-cols-4 gap-3 max-w-sm mx-auto">
         {q.options.map((opt) => (
           <button
-            key={opt}
+            key={`${current}-${opt}`}
             onClick={() => handleAnswer(opt)}
             disabled={!!feedback}
             className={`aspect-square rounded-2xl text-3xl flex items-center justify-center transition-all ${

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { getLevelProgress } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -100,7 +101,7 @@ export default function ParentDashboard() {
           />
           <StatCard 
             icon="🎮" 
-            value="6" 
+            value="8" 
             label="Доступных игр" 
           />
           <StatCard 
@@ -131,7 +132,7 @@ export default function ParentDashboard() {
 }
 
 function ChildCard({ child }: { child: Child }) {
-  const levelProgress = (child.totalPoints % 100);
+  const levelProgress = getLevelProgress(child.totalPoints, child.level).percentage;
   const avatarEmojis = ["👦", "👧", "🧒", "👶"];
   const avatarEmoji = avatarEmojis[Math.abs(child.name.charCodeAt(0)) % avatarEmojis.length];
 

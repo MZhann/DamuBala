@@ -108,7 +108,7 @@ export default function EmotionCardsGame({ difficulty, onComplete, onExit }: Pro
     }, 1000);
     return () => clearInterval(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feedback, current, timePerQuestion]);
+  }, [feedback, current, timePerQuestion, questions]);
 
   const handleAnswer = (answer: string | null) => {
     if (feedback) return;
@@ -127,7 +127,7 @@ export default function EmotionCardsGame({ difficulty, onComplete, onExit }: Pro
         const duration = Math.floor((Date.now() - startTime) / 1000);
         onComplete({
           score: score + (isCorrect ? 10 + Math.floor(timeLeft * 0.5) : 0),
-          maxScore: totalQuestions * 20,
+          maxScore: totalQuestions * (10 + Math.floor(timePerQuestion * 0.5)),
           correctAnswers: correct + (isCorrect ? 1 : 0),
           totalQuestions,
           duration,

@@ -145,6 +145,11 @@ function flatGrid(grid: string[][]): string[] {
   return grid.flat();
 }
 
+/** Identical tiles are interchangeable, so compare what is shown, not tile ids */
+function isPictureComplete(tiles: TileState[], grid: string[]): boolean {
+  return tiles.every((t) => t.content === grid[t.currentPos]);
+}
+
 function shuffleArray<T>(arr: T[]): T[] {
   return [...arr].sort(() => Math.random() - 0.5);
 }
@@ -161,7 +166,6 @@ export default function PuzzleSolveGame({ difficulty, onComplete, onExit }: Prop
   const [moves, setMoves] = useState(0);
   const [solved, setSolved] = useState(false);
   const [startTime] = useState(Date.now());
-  const [roundStartTime, setRoundStartTime] = useState(Date.now());
   const [previewing, setPreviewing] = useState(true); // show solution briefly
 
   const puzzles = useCallback(() => {
@@ -174,12 +178,12 @@ export default function PuzzleSolveGame({ difficulty, onComplete, onExit }: Prop
   const gridSize = Math.sqrt(gridFlat.length);
 
   const initTiles = useCallback((flat: string[]) => {
-    const shuffledPositions = shuffleArray(flat.map((_, i) => i));
-    return flat.map((content, id) => ({
-      id,
-      content,
-      currentPos: shuffledPositions[id]!,
-    }));
+    let shuffled: TileState[];
+    do {
+      const positions = shuffleArray(flat.map((_, i) => i));
+      shuffled = flat.map((content, id) => ({ id, content, currentPos: positions[id]! }));
+    } while (isPictureComplete(shuffled, flat)); // never start with a finished picture
+    return shuffled;
   }, []);
 
   useEffect(() => {
@@ -189,16 +193,11 @@ export default function PuzzleSolveGame({ difficulty, onComplete, onExit }: Prop
     setSolved(false);
     setSelected(null);
     setMoves(0);
-    setRoundStartTime(Date.now());
     setPreviewing(true);
     // Show preview for 2s
     const t = setTimeout(() => setPreviewing(false), 2000);
     return () => clearTimeout(t);
   }, [round, currentPuzzle, initTiles]);
-
-  const isSolved = useCallback((tls: TileState[]) => {
-    return tls.every((t) => t.id === t.currentPos);
-  }, []);
 
   const handleTileClick = (tileId: number) => {
     if (solved || previewing) return;
@@ -214,43 +213,40 @@ export default function PuzzleSolveGame({ difficulty, onComplete, onExit }: Prop
     }
 
     // Swap positions of selected and tileId
-    setTiles((prev) => {
-      const next = prev.map((t) => {
-        if (t.id === selected) return { ...t, currentPos: prev.find((x) => x.id === tileId)!.currentPos };
-        if (t.id === tileId) return { ...t, currentPos: prev.find((x) => x.id === selected)!.currentPos };
-        return t;
-      });
-      setMoves((m) => m + 1);
-
-      if (isSolved(next)) {
-        setSolved(true);
-        const roundDuration = Math.floor((Date.now() - roundStartTime) / 1000);
-        const efficiency = Math.max(0, 1 - (moves / (gridFlat.length * 2)));
-        const roundScore = Math.round(50 * efficiency + 10);
-        setScore((s) => s + roundScore);
-        setCorrectCount((c) => c + 1);
-
-        setTimeout(() => {
-          const nextRound = round + 1;
-          if (nextRound >= totalRounds) {
-            const duration = Math.floor((Date.now() - startTime) / 1000);
-            onComplete({
-              score: score + roundScore,
-              maxScore: totalRounds * 60,
-              correctAnswers: correctCount + 1,
-              totalQuestions: totalRounds,
-              duration,
-            });
-          } else {
-            setRound(nextRound);
-          }
-        }, 1500);
-      }
-
-      return next;
+    const from = tiles.find((t) => t.id === selected)!.currentPos;
+    const to = tiles.find((t) => t.id === tileId)!.currentPos;
+    const next = tiles.map((t) => {
+      if (t.id === selected) return { ...t, currentPos: to };
+      if (t.id === tileId) return { ...t, currentPos: from };
+      return t;
     });
 
+    setTiles(next);
+    setMoves((m) => m + 1);
     setSelected(null);
+
+    if (!isPictureComplete(next, gridFlat)) return;
+
+    setSolved(true);
+    const efficiency = Math.max(0, 1 - moves / (gridFlat.length * 2));
+    const roundScore = Math.round(50 * efficiency + 10);
+    setScore((s) => s + roundScore);
+    setCorrectCount((c) => c + 1);
+
+    setTimeout(() => {
+      const nextRound = round + 1;
+      if (nextRound >= totalRounds) {
+        onComplete({
+          score: score + roundScore,
+          maxScore: totalRounds * 60,
+          correctAnswers: correctCount + 1,
+          totalQuestions: totalRounds,
+          duration: Math.floor((Date.now() - startTime) / 1000),
+        });
+      } else {
+        setRound(nextRound);
+      }
+    }, 1500);
   };
 
   // Build display grid: slot -> tile
@@ -321,7 +317,7 @@ export default function PuzzleSolveGame({ difficulty, onComplete, onExit }: Prop
             {Array.from({ length: gridFlat.length }, (_, slotIdx) => {
               const tile = slotToTile[slotIdx];
               const isSelected = tile && selected === tile.id;
-              const isCorrect = tile && tile.id === slotIdx;
+              const isCorrect = tile && tile.content === gridFlat[slotIdx];
               return (
                 <button
                   key={slotIdx}

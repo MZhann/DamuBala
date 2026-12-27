@@ -110,7 +110,7 @@ export default function MathAdventureGame({ difficulty, onComplete, onExit }: Pr
         const duration = Math.floor((Date.now() - startTime) / 1000);
         onComplete({
           score: score + (isCorrect ? 10 + timeLeft : 0),
-          maxScore: totalQuestions * 25,
+          maxScore: totalQuestions * (10 + timePerQuestion),
           correctAnswers: correctAnswers + (isCorrect ? 1 : 0),
           totalQuestions,
           duration,

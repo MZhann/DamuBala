@@ -87,7 +87,7 @@ export default function HomePage() {
         {/* Stats Section */}
         <section className="py-16">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            <StatCard number="6+" label="Мини-игр" />
+            <StatCard number="8" label="Мини-игр" />
             <StatCard number="AI" label="Адаптация" />
             <StatCard number="2" label="Языка (KZ/RU)" />
             <StatCard number="∞" label="Веселья" />

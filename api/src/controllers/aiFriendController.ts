@@ -31,6 +31,22 @@ const sendMessageSchema = z.object({
   message: z.string().min(1).max(2000),
 });
 
+/** AI friend is on by default, even if the parent never opened its settings */
+async function getOrCreateSettings(childId: string | string[]) {
+  const existing = await AIFriendSettings.findOne({ childId });
+  if (existing) return existing;
+
+  return new AIFriendSettings({
+    childId,
+    enabled: true,
+    name: "Даму",
+    personality: "friendly",
+    ageLevel: "same",
+    topics: ["игры", "учеба", "друзья", "хобби", "эмоции"],
+    restrictions: [],
+  }).save();
+}
+
 /**
  * Get AI friend settings for a child
  * GET /api/ai-friend/settings/:childId
@@ -56,20 +72,7 @@ export async function getAIFriendSettings(req: Request, res: Response): Promise<
       return;
     }
 
-    // Get or create default settings
-    let settings = await AIFriendSettings.findOne({ childId });
-    if (!settings) {
-      settings = new AIFriendSettings({
-        childId,
-        enabled: true,
-        name: "Даму",
-        personality: "friendly",
-        ageLevel: "same",
-        topics: ["игры", "учеба", "друзья", "хобби", "эмоции"],
-        restrictions: [],
-      });
-      await settings.save();
-    }
+    const settings = await getOrCreateSettings(childId);
 
     res.json({
       settings: {
@@ -185,8 +188,8 @@ export async function sendMessageToAIFriend(req: Request, res: Response): Promis
     }
 
     // Check if AI friend is enabled
-    const settings = await AIFriendSettings.findOne({ childId });
-    if (!settings || !settings.enabled) {
+    const settings = await getOrCreateSettings(childId);
+    if (!settings.enabled) {
       res.status(403).json({ error: "AI friend is not enabled for this child" });
       return;
     }

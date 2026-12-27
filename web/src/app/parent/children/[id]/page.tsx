@@ -3,6 +3,7 @@
 import { useState, useEffect, use } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { getLevelProgress } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -60,6 +61,8 @@ export default function ChildDetailPage({ params }: { params: Promise<{ id: stri
     );
   }
 
+  const levelProgress = getLevelProgress(child.totalPoints, child.level);
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -102,10 +105,10 @@ export default function ChildDetailPage({ params }: { params: Promise<{ id: stri
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold">Прогресс уровня {child.level}</span>
             <span className="text-sm text-muted-foreground">
-              {child.totalPoints % 100}/100 до следующего
+              {levelProgress.current}/{levelProgress.needed} до следующего
             </span>
           </div>
-          <Progress value={child.totalPoints % 100} className="h-3" />
+          <Progress value={levelProgress.percentage} className="h-3" />
         </CardContent>
       </Card>
 
